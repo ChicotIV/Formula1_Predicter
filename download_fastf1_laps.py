@@ -90,13 +90,18 @@ def already_saved(races):
 
 
 def download_race(year, round_number):
-    """Download one race with FastF1 and return its laps as a DataFrame."""
-    # The round number points to exactly one race, so FastF1 can't pick the wrong one
+    """Download one race with FastF1 and return its laps, with the weather of each lap."""
     session = fastf1.get_session(year, round_number, "R")
-    # Only the lap data: skip car sensors, GPS, weather and race control messages.
-    # That is much faster and uses fewer of the 500 downloads per hour.
-    session.load(telemetry=False, weather=False, messages=False)
-    return pd.DataFrame(session.laps)
+    session.load(telemetry=False, weather=True, messages=False)
+
+    laps = pd.DataFrame(session.laps).reset_index(drop=True)
+    weather = session.laps.get_weather_data().reset_index(
+        drop=True
+    )  # one weather row per lap
+    weather = weather.drop(columns="Time")  # laps already has its own Time column
+    return pd.concat(
+        [laps, weather], axis=1
+    )  # put the weather columns next to the lap columns
 
 
 def save_race(laps, race_id, year, round_number, name):
